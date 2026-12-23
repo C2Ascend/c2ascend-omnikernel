@@ -1,7 +1,6 @@
 """Run portable reference checks everywhere and real kernel checks on Ascend."""
 
 import ast
-from importlib.util import find_spec
 import inspect
 
 import pytest
@@ -10,7 +9,6 @@ import torch
 from c2ascend_bench import (
     OPERATORS,
     ROOT,
-    configure_npu,
     load_op,
     outputs,
     reference_call,
@@ -101,13 +99,6 @@ def test_rmsnorm_tanh_residual_outlier_limits():
     actual[0] = 0.125
     with pytest.raises(AssertionError):
         verify(spec, actual, expected)
-
-
-@pytest.fixture(scope="module")
-def device():
-    if find_spec("torch_npu") is None:
-        pytest.skip("torch_npu not installed, NPU operators were not executed")
-    return configure_npu(0)
 
 
 @pytest.mark.npu

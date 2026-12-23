@@ -1,0 +1,24 @@
+name: 性能复测
+description: 分享同机对比、性能回退或改进建议
+body:
+  - type: markdown
+    attributes:
+      value: 请移除账号、内部地址、设备标识及无权公开的数据。请同时报告慢于基线的结果。
+  - type: textarea
+    attributes:
+      label: 算子与环境
+      description: 请列出题号或模块、提交版本、设备型号、负载、驱动、CANN、PyTorch、torch_npu 和 Triton 版本。
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: 输入与复现命令
+      description: 请附形状、步幅、dtype、种子和用例名。
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: 正确性和同机计时
+      description: 请注明验证结果、预热与采样次数、同机基线及算子的中位耗时、P90 和单位。
+    validations:
+      required: true

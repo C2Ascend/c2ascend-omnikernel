@@ -1,4 +1,4 @@
-"""Verify one input, then measure synchronized, interleaved NPU calls."""
+"""Check the first call and each round's final sample of interleaved NPU calls."""
 
 import argparse
 from datetime import datetime, timezone
@@ -113,8 +113,8 @@ def timed_call(fn, sync):
     return value, (perf_counter_ns() - start) / 1000
 
 
-def measure(functions, warmup, repeat, rounds, sync):
-    """Rotate order on every sample. Return one series per function and round."""
+def measure(functions, warmup, repeat, rounds, sync, *, check_round=None):
+    """Rotate call order and inspect the last measured outputs outside each timed interval."""
     names = list(functions)
     for _ in range(warmup):
         for fn in functions.values():
@@ -123,11 +123,17 @@ def measure(functions, warmup, repeat, rounds, sync):
     results = []
     for r in range(rounds):
         samples = {k: [] for k in names}
+        last = {}
         for i in range(repeat):
             offset = (r * repeat + i) % len(names)
             for name in names[offset:] + names[:offset]:
-                _, us = timed_call(functions[name], sync)
+                value, us = timed_call(functions[name], sync)
                 samples[name].append(us)
+                if i == repeat - 1 and check_round is not None:
+                    last[name] = value
+                del value
+        if check_round is not None:
+            check_round(r + 1, last)
         results.append(samples)
     return results
 
@@ -143,13 +149,7 @@ def reference_call(spec, args):
     return partial(spec.reference, *args)
 
 
-def compare(spec, op, args, warmup, repeat, rounds):
-    """Measure first uses separately. No benchmark is reported if verification fails."""
-    functions = {"eager": reference_call(spec, args), "ascend": partial(op, *args)}
-    if getattr(spec, "COMPARE_CONTIGUOUS", False) and not args[0].is_contiguous():
-        x, *rest = args
-        functions["copy_then_ascend"] = lambda: op(x.contiguous(), *rest)
-    sync = torch.npu.synchronize
+def _first_calls(spec, functions, sync):
     expected, eager_us = timed_call(functions["eager"], sync)
     first = {"eager": eager_us}
     checked = {}
@@ -158,11 +158,36 @@ def compare(spec, op, args, warmup, repeat, rounds):
             continue
         result, first[name] = timed_call(fn, sync)
         checked[name] = verify(spec, result, expected)
-    samples = measure(functions, warmup, repeat, rounds, sync)
+    return first, checked
+
+
+def compare(spec, op, args, warmup, repeat, rounds):
+    """Reject mismatches before timing and after every measured round."""
+    functions = {"eager": reference_call(spec, args), "ascend": partial(op, *args)}
+    if getattr(spec, "COMPARE_CONTIGUOUS", False) and not args[0].is_contiguous():
+        x, *rest = args
+        functions["copy_then_ascend"] = lambda: op(x.contiguous(), *rest)
+    sync = torch.npu.synchronize
+    first, checked = _first_calls(spec, functions, sync)
+    round_checks = []
+
+    def check_round(number, last):
+        details = {}
+        for name, value in last.items():
+            if name == "eager":
+                continue
+            try:
+                details[name] = verify(spec, value, last["eager"])
+            except (AssertionError, ValueError) as exc:
+                raise AssertionError(f"Round {number}, {name}: {exc}") from exc
+        round_checks.append(details)
+
+    samples = measure(functions, warmup, repeat, rounds, sync, check_round=check_round)
     timings = {k: summary(x for row in samples for x in row[k]) for k in functions}
     return {
         "inputs": [describe(x) for x in args],
         "verified_outputs": checked,
+        "round_verified_outputs": round_checks,
         "first_call_us": first,
         "steady": timings,
         "speedup": timings["eager"]["median_us"] / timings["ascend"]["median_us"],

@@ -3,6 +3,8 @@
 import torch
 import torch.nn.functional as F
 
+MEMORY_FORMAT = torch.contiguous_format
+
 
 def reference(x, weight, bias, num_groups, eps):
     normalized = F.group_norm(

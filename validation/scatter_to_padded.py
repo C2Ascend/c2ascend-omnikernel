@@ -3,6 +3,7 @@
 import torch
 
 EXACT = True
+MEMORY_FORMAT = torch.contiguous_format
 
 
 def reference(out_unpad, inv_indices, batch_size, seqlen):

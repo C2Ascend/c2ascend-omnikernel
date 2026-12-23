@@ -1,5 +1,7 @@
 # C2Ascend OmniKernel
 
+[English](README.en.md) · [贡献指南](CONTRIBUTING.md) · [路线图](ROADMAP.md)
+
 面向华为昇腾 NPU 的 **22 个扩散模型推理算子**。每个算子都提供 Triton 实现、独立的 PyTorch 参考和测试用例。无需下载模型权重，即可在 CPU 上查看参考输出，或在昇腾上验证精度、比较耗时。
 
 这是 [C2Ascend](https://github.com/C2Ascend) 社区的首发项目。社区由 **上海国创驭算** 与 **深圳光明实验室** 联合发布。
@@ -33,11 +35,11 @@ uv run --no-sync pytest -q -m "not npu"
 
 ```sh
 uv run --no-sync python examples/demo.py --op zimage_qk_rmsnorm
-uv run --no-sync pytest -q tests -k zimage_qk_rmsnorm
+uv run --no-sync pytest -q tests -m npu -k zimage_qk_rmsnorm --require-npu
 uv run --no-sync python -m c2ascend_bench --op zimage_qk_rmsnorm --output runs/zimage.json
 ```
 
-演示先核对结果，再显示同机参考、直接读取切片，以及先复制后计算的耗时。基准使用更大的输入，保存逐次样本。设备缺失或结果超出容差时，程序报错退出。
+演示比较同机参考、直接读取切片和先复制再计算的耗时。基准使用更大的输入，保存逐次样本。两者都在首次调用和每轮最后一次采样后核对结果。严格测试要求选中的设备测试全部执行并通过。
 
 ### 在 Python 中使用
 
@@ -88,13 +90,15 @@ assert y.shape == q.shape and y.is_contiguous()
 
 ## 验证范围与许可
 
-**开发版 0.1.0.dev1**　已在 macOS arm64 上核对 CPU 参考，在 Ascend 910B2 上进行单卡验证。设备环境、精度规则和计时方法见[复测指南](docs/verification.md#ascend)。#96 的索引检查需要同步，#144 的小幅面输入也可能慢于 PyTorch。模型名称仅表示使用场景，单个算子的结果不能推算模型加速比。
+**开发版 0.1.0.dev1**　此前的[验证版本](https://github.com/C2Ascend/c2ascend-omnikernel/tree/f0d87b813df0c5f2002db76d317c94c22c2a8190)在 Ascend 910B2 上做过单卡验证。当前新增的严格验收和逐轮检查尚待真机复测。设备环境、精度规则和计时方法见[复测指南](docs/verification.md#ascend)。#96 的索引检查需要同步，#144 的小幅面输入也可能慢于 PyTorch。单个算子的结果不能推算模型加速比。
 
-**许可说明**　本开发版尚未指定整库许可证。第三方材料的来源、版权和适用许可见[来源与第三方声明](THIRD_PARTY_NOTICES.md)。
+**许可说明**　项目自有代码和文档采用 [Apache-2.0](LICENSE)。第三方材料的来源、版权和适用许可见[来源与第三方声明](THIRD_PARTY_NOTICES.md)。该许可不授予使用联合发布方商标或标识的权利。
 
-wheel 仅提供算子和第三方声明，示例、测试及计时工具随源码包提供。
+wheel 包含算子、许可证和第三方声明。示例、测试及计时工具随源码包提供。
 
 ## 复测与贡献
+
+欢迎提交 [Issue](https://github.com/C2Ascend/c2ascend-omnikernel/issues/new/choose) 或 Pull Request。特别欢迎分享 #96 QKV 打包和 #144 视频帧补零在不同输入下的同机对比。
 
 - [复测指南](docs/verification.md)说明环境隔离、精度规则、计时边界和复测记录。
 - [贡献指南](CONTRIBUTING.md)说明问题报告和变更检查。

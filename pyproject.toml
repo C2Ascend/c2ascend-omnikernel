@@ -2,7 +2,14 @@
 name = "c2ascend-omnikernel"
 version = "0.1.0.dev1"
 description = "Triton operators for diffusion models on Ascend NPUs"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.11,<3.14"
+
+[project.urls]
+Repository = "https://github.com/C2Ascend/c2ascend-omnikernel"
+Issues = "https://github.com/C2Ascend/c2ascend-omnikernel/issues"
 
 [build-system]
 requires = ["hatchling>=1.27"]

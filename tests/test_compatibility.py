@@ -2,8 +2,10 @@
 
 from importlib.util import find_spec
 import runpy
+from shutil import copyfile
 import subprocess
 import sys
+from types import SimpleNamespace
 
 import pytest
 import torch
@@ -12,7 +14,6 @@ from c2ascend_bench import (
     ROOT,
     case_inputs,
     compare,
-    configure_npu,
     load_op,
     measure,
     reference_call,
@@ -84,6 +85,35 @@ def test_npu_required_for_benchmark(tmp_path):
     assert not output.exists()
 
 
+@pytest.mark.parametrize(
+    "selection,strict,status,counts",
+    [
+        ("cpu", True, 1, "0/0"),
+        ("skipped", True, 1, "0/1"),
+        ("passed or skipped", True, 1, "1/2"),
+        ("passed", True, 0, "1/1"),
+        ("skipped", False, 0, None),
+    ],
+)
+def test_device_selection_policy(tmp_path, selection, strict, status, counts):
+    # Synthetic outcomes exercise the pytest policy without loading a device backend.
+    copyfile(ROOT / "tests/conftest.py", tmp_path / "conftest.py")
+    (tmp_path / "pytest.ini").write_text("[pytest]\nmarkers = npu: synthetic device outcome\n")
+    (tmp_path / "test_outcomes.py").write_text(
+        "import pytest\n"
+        "def test_cpu(): pass\n"
+        "@pytest.mark.npu\ndef test_passed(): pass\n"
+        "@pytest.mark.npu\ndef test_skipped(): pytest.skip('unavailable')\n"
+    )
+    cmd = [sys.executable, "-m", "pytest", "-q", "-k", selection]
+    if strict:
+        cmd.append("--require-npu")
+    run = subprocess.run(cmd, cwd=tmp_path, capture_output=True, text=True)
+    assert run.returncode == status, run.stdout + run.stderr
+    if strict:
+        assert f"--require-npu: {counts} selected NPU tests passed" in run.stdout
+
+
 def test_benchmark_excludes_warmup_and_alternates():
     events = []
     fns = {k: (lambda key=k: events.append(key)) for k in ("reference", "test")}
@@ -94,14 +124,13 @@ def test_benchmark_excludes_warmup_and_alternates():
     assert summary(range(1, 11)) == {"median_us": 5.5, "p90_us": 9}
 
 
-def test_bad_result_stops_before_timing(monkeypatch):
-    # Exercise the control flow only. No timings from this test are performance data.
-    class Backend:
-        @staticmethod
-        def synchronize():
-            pass
+@pytest.fixture
+def simulated_npu(monkeypatch):
+    # Only the synchronization boundary is simulated. Timings here are not NPU data.
+    monkeypatch.setattr(torch, "npu", SimpleNamespace(synchronize=lambda: None), raising=False)
 
-    monkeypatch.setattr(torch, "npu", Backend, raising=False)
+
+def test_bad_result_stops_before_timing(simulated_npu):
     calls = []
     spec = validation("residual_gate_add")
     args = (torch.ones(2, 2),) * 3
@@ -113,6 +142,72 @@ def test_bad_result_stops_before_timing(monkeypatch):
     with pytest.raises(AssertionError):
         compare(spec, wrong, args, warmup=10, repeat=5, rounds=1)
     assert len(calls) == 1
+
+
+def test_round_checks_use_measured_samples_and_independent_buffers(simulated_npu):
+    spec = validation("pack_qkv_destination_major")
+    args = case_inputs(spec, "cpu", "reuse")
+    calls = []
+
+    def reuse(*inputs):
+        calls.append(1)
+        return spec.reference(*inputs)
+
+    report = compare(spec, reuse, args, warmup=1, repeat=2, rounds=3)
+    assert len(calls) == 1 + 1 + 2 * 3
+    assert len(report["rounds_us"]) == len(report["round_verified_outputs"]) == 3
+    assert all(check == report["verified_outputs"] for check in report["round_verified_outputs"])
+
+    def corrupt(*inputs):
+        result = reuse(*inputs)
+        if len(calls) == 6:
+            result.zero_()
+        return result
+
+    calls.clear()
+    with pytest.raises(AssertionError, match="Round 2, ascend"):
+        compare(spec, corrupt, args, warmup=1, repeat=2, rounds=3)
+    assert len(calls) == 6
+
+
+def test_round_checks_include_copy_path(simulated_npu):
+    spec = validation("zimage_qk_rmsnorm")
+    x = torch.ones((1, 2, 3, 1, 128), dtype=torch.bfloat16)[:, :, 0]
+    args = (x, x.new_ones(128), 1e-6)
+    copies = []
+
+    def op(value, weight, eps):
+        if value.is_contiguous():
+            copies.append(1)
+            if len(copies) == 4:
+                return torch.zeros_like(value)
+        return spec.reference(value, weight, eps)
+
+    with pytest.raises(AssertionError, match="Round 1, copy_then_ascend"):
+        compare(spec, op, args, warmup=1, repeat=2, rounds=2)
+    assert len(copies) == 4
+
+
+@pytest.mark.parametrize(
+    "name,label",
+    [
+        ("group_norm_silu", "strided"),
+        ("layernorm_scale_shift_gate_select01", "weight"),
+        ("scatter_to_padded", "mixed"),
+    ],
+)
+def test_each_output_must_be_contiguous(name, label):
+    spec = validation(name)
+    expected = spec.reference(*case_inputs(spec, "cpu", label))
+    verify(spec, expected, expected)
+    values = expected if isinstance(expected, tuple) else (expected,)
+    for i, tensor in enumerate(values):
+        view = torch.stack((tensor, tensor), dim=-1)[..., 0]
+        assert torch.equal(view, tensor) and not view.is_contiguous()
+        changed = values[:i] + (view,) + values[i + 1:]
+        actual = changed if isinstance(expected, tuple) else view
+        with pytest.raises(AssertionError, match="stride"):
+            verify(spec, actual, expected)
 
 
 def test_strict_outputs_and_layout():
@@ -160,13 +255,6 @@ def test_reference_pack_scatter_roundtrip():
     round_trip(
         validation("fused_pack_qkv").reference, validation("scatter_to_padded").reference, "cpu"
     )
-
-
-@pytest.fixture(scope="module")
-def device():
-    if find_spec("torch_npu") is None:
-        pytest.skip("requires a working Ascend environment")
-    return configure_npu(0)
 
 
 @pytest.mark.npu

@@ -33,10 +33,12 @@ uv sync --locked --inexact --python .venv/bin/python
 ```sh
 uv run --no-sync python -c "import torch, torch_npu, triton; print(torch.__version__, torch_npu.__version__, triton.__version__); print(torch.npu.is_available())"
 uv run --no-sync python examples/demo.py --op zimage_qk_rmsnorm
-uv run --no-sync pytest tests -m npu -q -rs
+uv run --no-sync pytest tests -m npu --require-npu -q -rs
 ```
 
 第二条命令会实际调用算子，这是首个设备检查。第三条默认使用逻辑设备 0。执行前确认设备可见性，核对每条跳过原因。若 #132 缺少 `triton.language.extra.cann.extension`，需要安装提供该模块的匹配后端。其余算子可按名称单独导入和检查。#96 还会在两个流上切换调用，并和 #139 组成打包、恢复测试。#83 和 #96 在越界异常后重复调用，检查错误状态是否局限于单次调用。
+
+设备验收使用 `--require-npu`。未选中设备测试、设备环境不可用、任一选中设备测试跳过或失败，命令均以非零状态退出。普通 CPU 测试无需该选项。单项验收只能证明选中的用例通过。
 
 ## 对照用例
 
@@ -45,7 +47,7 @@ uv run --no-sync pytest tests -m npu -q -rs
 ```sh
 uv run --no-sync python examples/demo.py --op ltx2_split_rotary --case quarter_turn
 uv run --no-sync python examples/demo.py --op indexed_scale_shift --case strided_i64
-uv run --no-sync pytest tests -k pack_qkv_destination_major -q -rs
+uv run --no-sync pytest tests -m npu -k pack_qkv_destination_major --require-npu -q -rs
 ```
 
 每个输出独立检查形状、dtype、设备、布局约定和数值。数值比较采用 `abs(actual - reference) <= atol + rtol * abs(reference)`。出现非有限误差或返回数量不匹配时验证失败。负例按接口分别检查异常类型和 `None` 返回。
@@ -67,6 +69,7 @@ uv run --no-sync python -m c2ascend_bench --op zimage_qk_rmsnorm --device 0 \
 ```
 
 - 对同一输入依次运行 PyTorch eager 和昇腾实现。每条路径首次调用单独记为 `first_call_us`，可能涉及编译或命中已有缓存。首次对照失败时不输出计时报告。
+- `verified_outputs` 记录首调检查。`round_verified_outputs` 按轮记录各实现最后一个实测输出与同轮参考的对照。复核在计时区间外进行，失败时停止并放弃报告。此抽检不覆盖轮内的每个样本。
 - 默认每条路径预热 10 次，随后 3 轮各采 100 个样本。每次轮换调用顺序，计时前后同步 NPU。墙钟计时覆盖 Python 调用、参数检查、内部布局整理、必要的分配、内核执行和完成同步。输入生成、结果校验、记录写入均在计时外。
 - #177 非连续输入额外记录 `copy_then_ascend`，把转连续的拷贝放在计时内。#132 的 `reuse` 用例为两条路径各自提前分配输出，避免互相覆盖。#83、#96、#139 的索引越界检查会引入同步开销。
 - `rounds_us` 包含每轮原始微秒样本。`steady` 统计全部样本的中位数和第 90 百分位，后者使用按秩向上取整法。`speedup` 为同机 eager 中位数除以昇腾中位数。小于 1 时如实记录回退。该比值仅适用于当前输入和实现。

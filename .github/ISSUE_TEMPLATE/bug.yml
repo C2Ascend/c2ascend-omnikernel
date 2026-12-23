@@ -1,0 +1,24 @@
+name: 正确性或兼容性问题
+description: 报告算子、安装或设备运行异常
+body:
+  - type: markdown
+    attributes:
+      value: 请去掉账号、内部地址、设备标识及无权公开的数据。
+  - type: textarea
+    attributes:
+      label: 算子与环境
+      description: 请列出题号或模块、提交版本、设备型号、Python、CANN、PyTorch、torch_npu 和 Triton 版本。
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: 最小复现
+      description: 请附命令或代码、输入形状、步幅、dtype 和随机种子。
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: 预期结果和实际结果
+      description: 请附误差与容差、异常信息或失败用例。
+    validations:
+      required: true

@@ -32,6 +32,7 @@ def show_measurement(report):
                 f"最大绝对误差={result['max_abs_error']:.6g}  "
                 f"atol={result['atol']}  rtol={result['rtol']}  通过"
             )
+    print(f"  首次调用与 {len(report['round_verified_outputs'])} 轮末次采样均已核对")
     for name, values in report["steady"].items():
         print(f"  {name:>16}  中位数 {values['median_us']:.2f} μs  P90 {values['p90_us']:.2f} μs")
     print(f"  参考与昇腾的中位耗时比 {report['speedup']:.3f}×")

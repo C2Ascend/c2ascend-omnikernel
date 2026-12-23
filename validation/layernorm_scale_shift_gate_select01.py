@@ -2,6 +2,8 @@
 
 import torch
 
+MEMORY_FORMAT = torch.contiguous_format
+
 
 def reference(x, weight, bias, scale0, shift0, gate0, scale1, shift1, gate1, index, eps):
     values = x.float()
