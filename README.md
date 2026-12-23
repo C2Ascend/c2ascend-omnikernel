@@ -1,4 +1,4 @@
-# C2Ascend OmniKernel
+# ![C2Ascend OmniKernel](https://repository-images.githubusercontent.com/1508494617/a36477a4-3646-445d-bfa9-6aeaad89bf57)
 
 [English](README.en.md) · [贡献指南](CONTRIBUTING.md) · [路线图](ROADMAP.md)
 
