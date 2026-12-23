@@ -1,0 +1,38 @@
+name: CPU checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  cpu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          version: "0.13.5"
+      - run: uv sync --locked --group cpu
+      - run: uv run --no-sync python examples/demo.py --reference-only
+      - run: uv run --no-sync pytest -q -m "not npu"
+      - run: uv build
+      - name: Check packaged operators and licenses
+        run: |
+          uv run --no-sync python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          wheel, = Path("dist").glob("*.whl")
+          with ZipFile(wheel) as archive:
+              for source in Path("src/c2ascend_omnikernel/ops").glob("*.py"):
+                  assert archive.read(source.relative_to("src").as_posix()) == source.read_bytes()
+              license_path, = (p for p in archive.namelist() if p.endswith(".dist-info/licenses/LICENSE"))
+              assert archive.read(license_path) == Path("LICENSE").read_bytes()
+              assert archive.read("c2ascend_omnikernel/THIRD_PARTY_NOTICES.md") == Path("THIRD_PARTY_NOTICES.md").read_bytes()
+          PY
