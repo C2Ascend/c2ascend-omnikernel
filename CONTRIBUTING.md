@@ -2,6 +2,8 @@
 
 欢迎通过 [Issues](https://github.com/C2Ascend/c2ascend-omnikernel/issues/new/choose) 提交问题或复测结果，也欢迎从 fork 向 `main` 提交 Pull Request。新增算子、接口调整或精度规则变更，请先开 Issue 讨论适用场景。
 
+了解评审分工、联系渠道和参与维护的方式，请查看[维护团队](MAINTAINERS.md)。
+
 ## 报告问题
 
 在项目的 Issue 中注明算子名、输入形状、步幅、dtype、设备型号、软件栈、源码版本和最小复现命令。如有正确性差异，附上固定种子、误差、容差和返回值类型。如有性能变化，提供同机基线与多次计时结果。请先去掉账号、机器标识、内部路径、下载凭据与无权公开的数据。

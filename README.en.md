@@ -4,7 +4,11 @@
 
 Explore **22 diffusion inference operators for Ascend NPUs**. Each operator has a Triton implementation, an independent PyTorch reference and named test cases. You can run the references on a CPU without downloading model weights.
 
-OmniKernel is the first project from [C2Ascend](https://github.com/C2Ascend), a community jointly launched by 上海国创驭算 and 深圳光明实验室. The operators come from the diffusion track of the [FlagOS competition](https://flagos.io/race-detail-season2?id=782kzq4m).
+OmniKernel is the first project from [C2Ascend](https://github.com/C2Ascend), a community jointly launched by 上海国创驭算智能人工智能科技有限公司 and 深圳光明实验室.
+
+**Origins and initial contributions**　The first 22 operators come from the diffusion tasks in Track 1 of the [FlagOS competition](https://flagos.io/race-detail-season2?id=782kzq4m), Season 2. The project team adapted 21 operators from its competition submissions and `group_norm_silu` from [FlagGems-sglang PR #127](https://github.com/flagos-ai/FlagGems-sglang/pull/127). See the [sources and license notices](THIRD_PARTY_NOTICES.md).
+
+**Community collaboration**　Share use cases in [Discussions](https://github.com/C2Ascend/c2ascend-omnikernel/discussions), report issues or test results in [Issues](https://github.com/C2Ascend/c2ascend-omnikernel/issues), or submit a pull request with code, tests or documentation. [Maintainers](MAINTAINERS.md) coordinate reviews and releases. They check results from Ascend hardware before merging changes that affect device behavior.
 
 ## Start with Z-Image QK normalization
 

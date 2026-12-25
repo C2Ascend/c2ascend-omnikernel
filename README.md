@@ -1,10 +1,14 @@
-# <img id="c2ascend-omnikernel" alt="C2Ascend OmniKernel" src="https://repository-images.githubusercontent.com/1508494617/a36477a4-3646-445d-bfa9-6aeaad89bf57">
+# <img id="c2ascend-omnikernel" alt="C2Ascend OmniKernel" src="https://repository-images.githubusercontent.com/1508494617/a61ca450-c47a-445f-b576-137186b175cb">
 
 [English](README.en.md) · [贡献指南](CONTRIBUTING.md) · [路线图](ROADMAP.md)
 
 面向华为昇腾 NPU 的 **22 个扩散模型推理算子**。每个算子都提供 Triton 实现、独立的 PyTorch 参考和测试用例。无需下载模型权重，即可在 CPU 上查看参考输出，或在昇腾上验证精度、比较耗时。
 
-这是 [C2Ascend](https://github.com/C2Ascend) 社区的首发项目。社区由 **上海国创驭算** 与 **深圳光明实验室** 联合发布。
+这是 [C2Ascend](https://github.com/C2Ascend) 社区的首发项目。社区由 **上海国创驭算智能人工智能科技有限公司** 与 **深圳光明实验室** 联合发布。
+
+**项目起源与初始贡献**　首批 22 个算子源于 FlagOS 开放计算全球大赛赛季二赛道一的扩散模型赛题。其中 21 个算子以项目团队的参赛实现为基础，`group_norm_silu` 则改编自 [FlagGems-sglang PR #127](https://github.com/flagos-ai/FlagGems-sglang/pull/127)。详见[逐项来源与许可](THIRD_PARTY_NOTICES.md)。
+
+**开放协作与生态共建**　欢迎在 [Discussions](https://github.com/C2Ascend/c2ascend-omnikernel/discussions) 交流场景，在 [Issues](https://github.com/C2Ascend/c2ascend-omnikernel/issues) 提交需求和复测结果，或通过 Pull Request 改进算子、测试和文档。[维护团队](MAINTAINERS.md) 负责组织评审和版本发布。涉及设备行为的改动，合并前需核对昇腾真机复测结果。
 
 [算子目录](#算子目录) · [CPU 试跑](#在-cpu-上查看输入与参考输出) · [昇腾复测](#在昇腾上比较精度和耗时) · [验证范围与许可](#验证范围与许可) · [反馈问题](https://github.com/C2Ascend/c2ascend-omnikernel/issues)
 
